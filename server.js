@@ -61,7 +61,7 @@ wss.on('connection', ws => {
       if ((m.team === 0 || m.team === 1) && count(room, m.team) < (SIZE[room.cfg.mode] || 1)) me.team = m.team;
       bcast(room, view(room));
     } else if (m.t === 'start' && me.id === room.host) {
-      bcast(room, { t: 'start', ...view(room) });
+      bcast(room, { ...view(room), t: 'start' });
     } else if (m.t === 'g') {
       bcast(room, { t: 'g', from: me.id, d: String(m.d).slice(0, 2000) }, me);
     }
