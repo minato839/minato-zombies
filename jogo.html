@@ -4234,11 +4234,17 @@ function buildMap() {
         net.link = true;
         if (!net.guest) hostGo();
       }
+      function linkRoom() {
+        const R = L.R, mine = R.players.find(p => p.id === L.me);
+        net.guest = R.host !== L.me;
+        net.dc = { readyState: 'open', send: s => lsend({ t: 'g', d: s }) };
+        net.link = R.players.length >= 2;
+        if (mine) saveData.selectedChar = mine.char;
+      }
       function onSrv(m) {
         if (m.t === 'hello') L.me = m.id;
-        else if (m.t === 'room') { L.R = m; drawRoom(); lmsg(''); }
+        else if (m.t === 'room') { L.R = m; linkRoom(); drawRoom(); lmsg(''); }
         else if (m.t === 'err') lmsg(m.msg);
-        else if (m.t === 'start') onStart(m);
         else if (m.t === 'g') onNet(JSON.parse(m.d));
         else if (m.t === 'left' && net.on) { showToast('O adversário saiu da partida'); net.on = false; }
       }
@@ -4253,7 +4259,7 @@ function buildMap() {
             net.on = net.link = false; L.R = null; L.ws = null;
             $('lbHome').style.display = 'flex'; $('lbRoom').style.display = 'none';
           };
-          ws.onmessage = e => { try { onSrv(JSON.parse(e.data)); } catch (_) {} };
+          ws.onmessage = e => { try { onSrv(JSON.parse(e.data)); } catch (err) { lmsg('Erro: ' + err.message); console.error(err); } };
         });
       }
       const nick = () => { cfg.lbName = $('lbName').value.trim(); cfg.lbUrl = $('lbUrl').value.trim(); persistSave(); return cfg.lbName || 'Jogador'; };
@@ -4265,7 +4271,13 @@ function buildMap() {
       $('lbStart').onclick = () => {
         const R = L.R, c = R.cfg;
         if (c.mode !== '1v1') return showToast('2v2, 4v4 e 5v5 chegam na etapa 2. Por enquanto use 1v1.');
-        if (R.players.length === 2) return lsend({ t: 'start' });
+        if (R.players.length === 2) {
+          try {
+            cfg.mode = 'duel'; cfg.team = false; cfg.mapId = c.map; cfg.roundTime = c.time; cfg.wins = c.wins;
+            persistSave(); linkRoom(); lmsg('Iniciando...'); hostGo();
+          } catch (e) { lmsg('Erro ao iniciar: ' + e.message); console.error(e); }
+          return;
+        }
         if (!c.bots) return showToast('Falta um jogador ou ative os bots.');
         const mine = R.players.find(p => p.id === L.me);
         net.link = false; net.on = false;
